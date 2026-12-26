@@ -34,8 +34,10 @@ header{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; min
 button{font:inherit; color:inherit; background:none; border:0; cursor:pointer; touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--schein); outline-offset:2px}
 .leiste{min-width:44px; min-height:44px; padding:0 12px; border-radius:12px; font-size:17px; color:var(--auf-tisch); display:inline-flex; align-items:center; gap:8px}
-#zurueck{justify-self:start} #ton{justify-self:end}
-#ton svg{width:26px;height:26px;display:block}
+#zurueck{justify-self:start} #rechts{justify-self:end; display:flex}
+/* iPad legt im Vollbild ein eigenes X oben links auf die Seite: Zurück-Knopf rückt daneben */
+.vollbild-touch #zurueck{margin-left:76px}
+#rechts svg{width:26px;height:26px;display:block}
 [hidden]{display:none!important}
 .unsichtbar{visibility:hidden}
 
@@ -108,7 +110,7 @@ button:focus-visible{outline:3px solid var(--schein); outline-offset:2px}
   <header>
     <button class="leiste" id="zurueck" aria-label="Einen Schritt zurück"><span aria-hidden="true">←</span><span class="zurueck-wort">Zurück</span></button>
     <div id="zaehler" aria-live="polite"></div>
-    <button class="leiste" id="ton"></button>
+    <div id="rechts"><button class="leiste" id="vollbild" hidden></button><button class="leiste" id="ton"></button></div>
   </header>
   <main id="buehne"><div id="stapel"><div class="lage"></div><div class="lage"></div><div class="lage"></div><section id="karte" aria-live="polite"></section></div></main>
   <div id="ansage"></div>
@@ -212,6 +214,29 @@ function zeigeTon(){
     (stumm ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 010 6M18.3 6.5a8 8 0 010 11"/>') + '</svg>';
   tonKnopf.setAttribute("aria-label", stumm ? "Ton einschalten" : "Ton ausschalten");
 }
+
+/* Vollbild: iPad, Mac, PC und Android. Das iPhone erlaubt es Webseiten nicht, dort bleibt der Knopf weg.
+   Vom Home-Bildschirm gestartet läuft das Spiel ohnehin ohne Safari-Leisten. */
+const vollKnopf = document.getElementById("vollbild"), wurzel = document.documentElement;
+const imVollbild = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const alsApp = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+function zeigeVollbild(){
+  const an = imVollbild();
+  vollKnopf.hidden = alsApp || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  vollKnopf.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+    (an ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5") + '"/></svg>';
+  vollKnopf.setAttribute("aria-label", an ? "Vollbild beenden" : "Vollbild einschalten");
+  document.body.classList.toggle("vollbild-touch", an && navigator.maxTouchPoints > 1);
+  passeAn();
+}
+function schalteVollbild(){
+  try {
+    const f = imVollbild() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+                           : (wurzel.requestFullscreen || wurzel.webkitRequestFullscreen).call(wurzel);
+    f?.catch?.(() => {});
+  } catch {}
+}
+for (const n of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(n, zeigeVollbild);
 
 /* ---------- Darstellung ---------- */
 function hinweisHTML(text, nr, auf){
@@ -354,6 +379,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (b) b.blur();
   if (b === zurueck) return einenZurueck();
+  if (b === vollKnopf) return schalteVollbild();
   if (b === tonKnopf){
     stumm = !stumm; speicher.setz("stumm", stumm ? 1 : 0); zeigeTon();
     if (!stumm) note(659.25, 0, .3);
@@ -382,7 +408,7 @@ async function wachBleiben(){
   try { wach = await navigator.wakeLock.request("screen"); wach.addEventListener("release", () => { wach = null; }); } catch { wach = null; }
 }
 
-zeigeTon(); zeichne();
+zeigeTon(); zeichne(); zeigeVollbild();
 </script>
 </body>
 </html>
